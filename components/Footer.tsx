@@ -114,7 +114,7 @@ export default function Footer({ variant = "full" }: FooterProps) {
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-text-muted transition-colors hover:text-accent"
+                    className={footerLinkClass}
                   >
                     {link.label}
                   </a>
