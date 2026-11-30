@@ -33,7 +33,7 @@ const SOCIALS = [
 ];
 
 const inputStyles =
-  "w-full bg-white/[0.03] border border-border-color rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-muted/50 outline-none transition-all duration-200 focus:border-accent/60 focus:bg-white/[0.05] focus:ring-4 focus:ring-accent/10";
+  "w-full bg-white/[0.05] border border-border-color rounded-xl px-4 py-3 text-base text-text-primary placeholder:text-text-muted/40 outline-none transition-all duration-200 focus:border-accent focus:bg-white/[0.04] focus:ring-4 focus:ring-accent/15 disabled:opacity-50";
 
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
@@ -122,73 +122,72 @@ export default function ContactForm() {
           and reply personally.
         </p>
 
-        {/* Liquid glass panel */}
-        <div className="relative mt-9">
-          <div className="glass rounded-[26px] p-6 sm:p-7 [--glass-drop:0_30px_80px_-30px_rgba(0,0,0,0.7)]">
-            <form onSubmit={handleSubmit} className="space-y-5 relative">
-              {/* Honeypot field */}
+        {/* Form Panel */}
+        <div className="rounded-2xl border border-border-color bg-bg-surface p-6 sm:p-8 mt-9">
+          <form onSubmit={handleSubmit} className="space-y-6 relative">
+            {/* Honeypot field */}
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              className="hidden"
+              aria-hidden="true"
+            />
+
+            <div>
+              <label
+                htmlFor="name"
+                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
+              >
+                Name
+              </label>
               <input
+                id="name"
+                name="name"
                 type="text"
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-                className="hidden"
-                aria-hidden="true"
+                required
+                maxLength={100}
+                className={inputStyles}
+                placeholder="Your name"
               />
+            </div>
 
-              <div>
-                <label
-                  htmlFor="name"
-                  className="block font-mono text-[11px] tracking-wide text-text-primary/80 uppercase mb-2"
-                >
-                  Name
-                </label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  required
-                  maxLength={100}
-                  className={inputStyles}
-                  placeholder="Your name"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
+              >
+                Email
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                maxLength={200}
+                className={inputStyles}
+                placeholder="you@example.com"
+              />
+            </div>
 
-              <div>
-                <label
-                  htmlFor="email"
-                  className="block font-mono text-[11px] tracking-wide text-text-primary/80 uppercase mb-2"
-                >
-                  Email
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  maxLength={200}
-                  className={inputStyles}
-                  placeholder="you@example.com"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="message"
-                  className="block font-mono text-[11px] tracking-wide text-text-primary/80 uppercase mb-2"
-                >
-                  Message
-                </label>
-                <textarea
-                  id="message"
-                  name="message"
-                  required
-                  rows={5}
-                  maxLength={5000}
-                  className={`${inputStyles} resize-none`}
-                  placeholder="What's on your mind?"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="message"
+                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
+              >
+                Message
+              </label>
+              <textarea
+                id="message"
+                name="message"
+                required
+                rows={5}
+                maxLength={5000}
+                className={`${inputStyles} resize-none`}
+                placeholder="What's on your mind?"
+              />
+            </div>
 
               {status === "error" && (
                 <p className="text-sm text-status-bad">{errorMessage}</p>
