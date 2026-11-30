@@ -77,18 +77,16 @@ export default function ContactForm() {
 
   if (status === "success") {
     return (
-      <div className="flex-1 w-full flex items-center justify-center py-20">
-        <div
-          className="max-w-md w-full text-center relative animate-fade-in"
-        >
-          <div className="mx-auto mb-6 h-px w-10 bg-accent/60" />
-          <span className="font-mono text-xs tracking-widest text-accent uppercase">
+      <div className="flex min-h-screen w-full items-center justify-center pt-24 pb-16">
+        <div className="max-w-md w-full text-center relative animate-fade-in">
+          <div className="mx-auto mb-6 h-px w-10 bg-accent" />
+          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-accent">
             Message sent
           </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-text-primary">
+          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-text-primary">
             Thanks. I&apos;ll get back to you soon.
           </h1>
-          <p className="mt-3 text-sm text-text-muted leading-relaxed">
+          <p className="mt-3 text-[15px] text-text-muted leading-relaxed">
             A confirmation with a copy of your message is on its way to your
             inbox.
           </p>
@@ -108,14 +106,12 @@ export default function ContactForm() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center pt-24">
       <div
-        className="max-w-md w-full relative pb-16 animate-fade-in"
+        className="max-w-xl w-full relative pb-16 animate-fade-in"
       >
         <h1 className="text-[34px] sm:text-[38px] leading-[1.1] font-semibold tracking-tight text-text-primary">
           Say hello,
           <br />
-          or pitch me
-          <br />
-          something.
+          or pitch me something.
         </h1>
         <p className="mt-3.5 text-sm text-text-muted leading-relaxed">
           Roles, projects, technical questions. I read every message myself
@@ -189,9 +185,9 @@ export default function ContactForm() {
               />
             </div>
 
-              {status === "error" && (
-                <p className="text-sm text-status-bad">{errorMessage}</p>
-              )}
+            {status === "error" && (
+              <p className="text-sm text-status-bad">{errorMessage}</p>
+            )}
 
               <Button
                 variant="solid"
@@ -200,8 +196,8 @@ export default function ContactForm() {
               >
                 {status === "submitting" ? "Sending…" : "Send message"}
               </Button>
-            </form>
-          </div>
+            </div>
+          </form>
         </div>
 
         {/* Social icon cards */}
