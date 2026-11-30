@@ -28,6 +28,9 @@ const connectLinks = [
   { label: "Discord", href: "https://discord.com/users/hasithaea" },
 ];
 
+const footerLinkClass =
+  "text-sm text-text-muted transition-colors hover:text-accent";
+
 export default function Footer({ variant = "full" }: FooterProps) {
   const year = new Date().getFullYear();
 
@@ -75,10 +78,7 @@ export default function Footer({ variant = "full" }: FooterProps) {
             <ul className="flex flex-col gap-1">
               {navigationLinks.map((link) => (
                 <li key={link.href}>
-                  <Link 
-                    href={link.href} 
-                    className="text-sm text-text-muted transition-colors hover:text-accent"
-                  >
+                  <Link href={link.href} className={footerLinkClass}>
                     {link.label}
                   </Link>
                 </li>
@@ -94,10 +94,7 @@ export default function Footer({ variant = "full" }: FooterProps) {
             <ul className="flex flex-col gap-1">
               {legalLinks.map((link) => (
                 <li key={link.href}>
-                  <Link 
-                    href={link.href} 
-                    className="text-sm text-text-muted transition-colors hover:text-accent"
-                  >
+                  <Link href={link.href} className={footerLinkClass}>
                     {link.label}
                   </Link>
                 </li>
@@ -117,7 +114,7 @@ export default function Footer({ variant = "full" }: FooterProps) {
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-text-muted transition-colors hover:text-accent"
+                    className={footerLinkClass}
                   >
                     {link.label}
                   </a>
