@@ -83,10 +83,6 @@ export default function ContactForm() {
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-text-primary">
             Thanks. I&apos;ll get back to you soon.
           </h1>
-          <p className="mt-3 text-[15px] text-text-muted leading-relaxed">
-            A confirmation with a copy of your message is on its way to your
-            inbox.
-          </p>
 
           <Button
             variant="link"
