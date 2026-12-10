@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getSupabaseServerClient } from "@/lib/supabase";
+import { getContactTopic } from "@/lib/contact-topics";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -38,7 +39,8 @@ export async function POST(req: NextRequest) {
     if (
       typeof body.name !== "string" ||
       typeof body.email !== "string" ||
-      typeof body.message !== "string"
+      typeof body.message !== "string" ||
+      typeof body.topic !== "string"
     ) {
       return NextResponse.json(
         { ok: false, error: "Name, email, and message are all required." },
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
     const name = singleLine(body.name);
     const email = body.email.trim();
     const message = body.message.trim();
+    const topic = getContactTopic(body.topic);
 
     if (!name || !email || !message) {
       return NextResponse.json(
@@ -74,12 +77,18 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (!topic) {
+      return NextResponse.json(
+        { ok: false, error: "Please pick a topic." },
+        { status: 400 }
+      );
+    }
 
     // 1. Store in Supabase
     const supabase = getSupabaseServerClient();
     const { error: dbError } = await supabase
       .from("messages")
-      .insert({ name, email, message });
+      .insert({ name, email, message, topic: topic.id });
 
     if (dbError) {
       console.error("Supabase insert failed:", dbError);
@@ -90,8 +99,8 @@ export async function POST(req: NextRequest) {
       from: FROM_ADDRESS,
       to: NOTIFY_TO,
       replyTo: email,
-      subject: `New contact form message from ${name}`,
-      text: `From: ${name} <${email}>\n\n${message}`,
+      subject: `[${topic.label}] New contact form message from ${name}`,
+      text: `Topic: ${topic.label}\nFrom: ${name} <${email}>\n\n${message}`,
     });
 
     if (sendError) {

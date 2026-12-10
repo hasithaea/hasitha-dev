@@ -1,9 +1,11 @@
 "use client";
 
 import Button from "@/components/Button";
-import { useState, FormEvent } from "react";
+import { useEffect, useRef, useState, FormEvent } from "react";
+import { CONTACT_TOPICS, type ContactTopicId } from "@/lib/contact-topics";
 
 type Status = "idle" | "submitting" | "success" | "error";
+type Step = 1 | 2 | 3;
 
 const SOCIALS = [
   {
@@ -30,31 +32,155 @@ const SOCIALS = [
 ];
 
 const inputStyles =
-  "w-full bg-white/[0.05] border border-border-color rounded-xl px-4 py-3 text-base text-text-primary placeholder:text-text-muted/40 outline-none transition-all duration-200 focus:border-accent focus:bg-white/[0.04] focus:ring-4 focus:ring-accent/15 disabled:opacity-50";
+  "w-full bg-bg-primary border border-border-color rounded-xl px-4 py-3 text-base text-text-primary placeholder:text-text-muted/40 outline-none transition-all duration-200 focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:opacity-50";
+
+const errorInputStyles =
+  "border-status-bad/60 focus:border-status-bad focus:ring-status-bad/15";
+
+const labelStyles =
+  "mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted";
+
+const STEP_TITLES: Record<Step, string> = {
+  1: "First, what should I call you?",
+  2: "What is this about?",
+  3: "Where can I reach you?",
+};
+
+// field - step
+const STEP_FIELDS: Record<Step, string[]> = {
+  1: ["name"],
+  2: ["topic"],
+  3: ["email", "message"],
+};
+
+// Field key
+const FOCUS_IDS: Record<string, string> = {
+  name: "name",
+  topic: `topic-${CONTACT_TOPICS[0].id}`,
+  email: "email",
+  message: "message",
+};
+
+function minMessageLength(topic: ContactTopicId | "") {
+  return topic === "hello" ? 2 : 10;
+}
 
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [step, setStep] = useState<Step>(1);
+  const [name, setName] = useState("");
+  const [topic, setTopic] = useState<ContactTopicId | "">("");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
 
-  async function handleSubmit(e: FormEvent<HTMLElement>) {
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    stepHeadingRef.current?.focus();
+  }, [step]);
+
+  const selectedTopic = CONTACT_TOPICS.find((t) => t.id === topic);
+
+  function clearFieldError(key: string) {
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: "" } : prev));
+  }
+
+  function resetAll() {
+    setName("");
+    setTopic("");
+    setEmail("");
+    setMessage("");
+    setStep(1);
+    setStatus("idle");
+    setErrorMessage("");
+    setFieldErrors({});
+  }
+
+  function validateCurrentStep(): Record<string, string> {
+    const errors: Record<string, string> = {};
+
+    if (step === 1) {
+      if (!name.trim()) {
+        errors.name = "Please tell me what to call you.";
+      } else if (name.trim().length < 2) {
+        errors.name = "Your name needs to be at least 2 characters.";
+      }
+    }
+
+    if (step === 2) {
+      if (!topic) {
+        errors.topic = "Please select a topic so I know what this is about.";
+      }
+    }
+
+    if (step === 3) {
+      if (!email.trim()) {
+        errors.email = "An email address is required so I can reply.";
+      } else if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+        errors.email = "That email address doesn't look quite right.";
+      }
+
+      const min = minMessageLength(topic);
+      if (!message.trim()) {
+        errors.message = "Please write a message.";
+      } else if (message.trim().length < min) {
+        errors.message = `Your message is a bit too short (minimum ${min} characters).`;
+      }
+    }
+
+    return errors;
+  }
+
+  function focusFirstError(errors: Record<string, string>) {
+    const firstKey = STEP_FIELDS[step].find((key) => errors[key]);
+    if (firstKey) document.getElementById(FOCUS_IDS[firstKey])?.focus();
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setStatus("submitting");
+    if (status === "submitting") return;
     setErrorMessage("");
 
-    const form = e.currentTarget as HTMLFormElement;
-    const formData = new FormData(form);
-    const payload = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      message: formData.get("message"),
-      website: formData.get("website"), // honeypot
-    };
+    const errors = validateCurrentStep();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusFirstError(errors);
+      return;
+    }
+
+    if (step === 1) {
+      setName((n) => n.trim());
+      setStatus("idle");
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      setStatus("idle");
+      setStep(3);
+      return;
+    }
+
+    setStatus("submitting");
+    const website = new FormData(e.currentTarget).get("website"); // honeypot
 
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          name: name.trim(),
+          topic,
+          email: email.trim(),
+          message: message.trim(),
+          website,
+        }),
       });
       const data = await res.json();
 
@@ -65,7 +191,6 @@ export default function ContactForm() {
       }
 
       setStatus("success");
-      form.reset();
     } catch {
       setStatus("error");
       setErrorMessage("Network error. Check your connection and try again.");
@@ -73,6 +198,7 @@ export default function ContactForm() {
   }
 
   if (status === "success") {
+    const firstName = name.trim().split(" ")[0];
     return (
       <div className="flex min-h-screen w-full items-center justify-center pt-24 pb-16">
         <div className="max-w-md w-full text-center relative animate-fade-in">
@@ -81,14 +207,12 @@ export default function ContactForm() {
             Message sent
           </span>
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-text-primary">
-            Thanks. I&apos;ll get back to you soon.
+            Thanks, {firstName}. I&apos;ll get back to you soon.
           </h1>
-
-          <Button
-            variant="link"
-            className="mt-8"
-            onClick={() => setStatus("idle")}
-          >
+          <p className="mt-3 text-[15px] text-text-muted leading-relaxed">
+            I&apos;ll reply to {email.trim()}.
+          </p>
+          <Button variant="link" className="mt-8" onClick={resetAll}>
             Send another message
           </Button>
         </div>
@@ -98,22 +222,19 @@ export default function ContactForm() {
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center pt-24">
-      <div
-        className="max-w-xl w-full relative pb-16 animate-fade-in"
-      >
-        <h1 className="text-[34px] sm:text-[38px] leading-[1.1] font-semibold tracking-tight text-text-primary">
-          Say hello,
-          <br />
-          or pitch me something.
+      <div className="max-w-xl w-full relative pb-16 animate-fade-in">
+        <h1 className="text-3xl sm:text-4xl leading-tight font-semibold tracking-tight text-text-primary">
+          Say hello, or pitch me something.
         </h1>
-        <p className="mt-3.5 text-sm text-text-muted leading-relaxed">
+        <p className="mt-3.5 text-[15px] text-text-muted leading-relaxed">
           Roles, projects, technical questions. I read every message myself
           and reply personally.
         </p>
 
         {/* Form Panel */}
-        <div className="rounded-2xl border border-border-color bg-bg-surface p-6 sm:p-8 mt-9">
-          <form onSubmit={handleSubmit} className="space-y-6 relative">
+        <div className="rounded-2xl border border-border-color bg-bg-surface p-6 sm:p-8 mt-9 shadow-sm">
+          {/* noValidate: custom messages replace the browser default bubbles */}
+          <form onSubmit={handleSubmit} noValidate className="relative">
             {/* Honeypot field */}
             <input
               type="text"
@@ -124,72 +245,244 @@ export default function ContactForm() {
               aria-hidden="true"
             />
 
-            <div>
-              <label
-                htmlFor="name"
-                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
-              >
-                Name
-              </label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                required
-                maxLength={100}
-                className={inputStyles}
-                placeholder="Your name"
-              />
+            {/* Progress bar */}
+            <div className="mb-8 flex gap-2" aria-hidden="true">
+              {[1, 2, 3].map((s) => (
+                <div
+                  key={s}
+                  className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${
+                    s <= step ? "bg-accent" : "bg-border-color"
+                  }`}
+                />
+              ))}
             </div>
 
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
-              >
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                maxLength={200}
-                className={inputStyles}
-                placeholder="you@example.com"
-              />
-            </div>
+            <div key={step} className="min-h-75 animate-fade-in">
+              <div className="space-y-2 mb-6">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-accent">
+                  Step {step} of 3
+                </span>
+                <h2
+                  ref={stepHeadingRef}
+                  tabIndex={-1}
+                  className="text-2xl font-semibold tracking-tight text-text-primary outline-none"
+                >
+                  {STEP_TITLES[step]}
+                </h2>
+              </div>
 
-            <div>
-              <label
-                htmlFor="message"
-                className="mb-2 block font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted"
-              >
-                Message
-              </label>
-              <textarea
-                id="message"
-                name="message"
-                required
-                rows={5}
-                maxLength={5000}
-                className={`${inputStyles} resize-none`}
-                placeholder="What's on your mind?"
-              />
+              <div className="space-y-5">
+                {step === 1 && (
+                  <div className="animate-fade-in">
+                    <label htmlFor="name" className="sr-only">
+                      Name
+                    </label>
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      maxLength={100}
+                      autoComplete="name"
+                      value={name}
+                      aria-invalid={!!fieldErrors.name}
+                      aria-describedby={
+                        fieldErrors.name ? "name-error" : undefined
+                      }
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        clearFieldError("name");
+                      }}
+                      className={`${inputStyles} ${fieldErrors.name ? errorInputStyles : ""}`}
+                      placeholder="Your name"
+                    />
+                    {fieldErrors.name && (
+                      <p
+                        id="name-error"
+                        role="alert"
+                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
+                      >
+                        {fieldErrors.name}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <fieldset
+                    className="space-y-3 animate-fade-in"
+                    aria-describedby={
+                      fieldErrors.topic ? "topic-error" : undefined
+                    }
+                  >
+                    <legend className="sr-only">Topic</legend>
+                    {CONTACT_TOPICS.map((t) => (
+                      <label
+                        key={t.id}
+                        className="flex cursor-pointer items-center rounded-xl border border-border-color bg-bg-primary px-4 py-3.5 text-[15px] text-text-primary transition-all duration-200 hover:border-accent/40 has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-4 has-focus-visible:ring-accent/15"
+                      >
+                        <input
+                          id={`topic-${t.id}`}
+                          type="radio"
+                          name="topic"
+                          value={t.id}
+                          checked={topic === t.id}
+                          onChange={() => {
+                            setTopic(t.id);
+                            clearFieldError("topic");
+                          }}
+                          className="sr-only"
+                        />
+                        {t.label}
+                      </label>
+                    ))}
+                    {fieldErrors.topic && (
+                      <p
+                        id="topic-error"
+                        role="alert"
+                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
+                      >
+                        {fieldErrors.topic}
+                      </p>
+                    )}
+                  </fieldset>
+                )}
+
+                {step === 3 && (
+                  <div className="space-y-5 animate-fade-in">
+                    <div>
+                      <label htmlFor="email" className={labelStyles}>
+                        Email
+                      </label>
+                      <input
+                        id="email"
+                        name="email"
+                        type="email"
+                        maxLength={200}
+                        autoComplete="email"
+                        value={email}
+                        aria-invalid={!!fieldErrors.email}
+                        aria-describedby={
+                          fieldErrors.email ? "email-error" : undefined
+                        }
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError("email");
+                        }}
+                        className={`${inputStyles} ${fieldErrors.email ? errorInputStyles : ""}`}
+                        placeholder="you@example.com"
+                      />
+                      {fieldErrors.email && (
+                        <p
+                          id="email-error"
+                          role="alert"
+                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
+                        >
+                          {fieldErrors.email}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="message" className={labelStyles}>
+                        Message
+                      </label>
+                      {selectedTopic && (
+                        <p
+                          id="message-hint"
+                          className="mb-2 text-sm text-text-muted"
+                        >
+                          {selectedTopic.hint}
+                        </p>
+                      )}
+                      <textarea
+                        id="message"
+                        name="message"
+                        rows={4}
+                        maxLength={5000}
+                        value={message}
+                        aria-invalid={!!fieldErrors.message}
+                        aria-describedby={
+                          [
+                            selectedTopic ? "message-hint" : "",
+                            fieldErrors.message ? "message-error" : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" ") || undefined
+                        }
+                        onChange={(e) => {
+                          setMessage(e.target.value);
+                          clearFieldError("message");
+                        }}
+                        className={`${inputStyles} ${fieldErrors.message ? errorInputStyles : ""} resize-none`}
+                        placeholder="Write your message"
+                      />
+                      {fieldErrors.message && (
+                        <p
+                          id="message-error"
+                          role="alert"
+                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
+                        >
+                          {fieldErrors.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {status === "error" && (
-              <p className="text-sm text-status-bad">{errorMessage}</p>
+              <p
+                role="alert"
+                className="mt-4 text-sm font-medium text-status-bad"
+              >
+                {errorMessage}
+              </p>
             )}
 
-            <div className="pt-2">
+            {/* Navigation */}
+            <div className="mt-8 flex items-center justify-between gap-4 border-t border-border-color/40 pt-6">
+              {step > 1 ? (
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={status === "submitting"}
+                  onClick={() => {
+                    setStep((s) => (s - 1) as Step);
+                    setFieldErrors({});
+                    setErrorMessage("");
+                    setStatus("idle");
+                  }}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 19l-7-7 7-7" />
+                  </svg>
+                  Back
+                </Button>
+              ) : (
+                <div /> // spacer
+              )}
+
               <Button
                 variant="solid"
                 type="submit"
                 disabled={status === "submitting"}
-                className="w-full justify-center"
+                className="w-auto justify-center px-8"
               >
-                {status === "submitting" ? "Sending…" : "Send message"}
+                {step < 3
+                  ? "Next"
+                  : status === "submitting"
+                    ? "Sending…"
+                    : "Send message"}
               </Button>
             </div>
           </form>
@@ -204,7 +497,7 @@ export default function ContactForm() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={social.name}
-              className="group flex items-center gap-2 text-text-muted transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+              className="group flex items-center gap-2 text-text-muted transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm px-2 py-1"
             >
               <svg
                 viewBox="0 0 24 24"
