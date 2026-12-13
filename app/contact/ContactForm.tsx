@@ -361,6 +361,7 @@ export default function ContactForm() {
                         maxLength={200}
                         autoComplete="email"
                         value={email}
+                        disabled={status === "submitting"}
                         aria-invalid={!!fieldErrors.email}
                         aria-describedby={
                           fieldErrors.email ? "email-error" : undefined
@@ -401,6 +402,7 @@ export default function ContactForm() {
                         rows={4}
                         maxLength={5000}
                         value={message}
+                        disabled={status === "submitting"}
                         aria-invalid={!!fieldErrors.message}
                         aria-describedby={
                           [
