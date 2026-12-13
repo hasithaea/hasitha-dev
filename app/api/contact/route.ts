@@ -21,15 +21,16 @@ function singleLine(input: string) {
   return input.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
 }
 
+function bad(error: string, status = 400) {
+  return NextResponse.json({ ok: false, error }, { status });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
     if (typeof body !== "object" || body === null) {
-      return NextResponse.json(
-        { ok: false, error: "Invalid request." },
-        { status: 400 }
-      );
+      return bad("Invalid request.");
     }
 
     // Honeypot
@@ -42,8 +43,7 @@ export async function POST(req: NextRequest) {
       typeof body.name !== "string" ||
       typeof body.topic !== "string" ||
       typeof body.email !== "string" ||
-      typeof body.message !== "string" ||
-      typeof body.topic !== "string"
+      typeof body.message !== "string"
     ) {
       return bad("Name, topic, email, and message are all required.");
     }
@@ -60,26 +60,17 @@ export async function POST(req: NextRequest) {
       return bad("Please pick a topic.");
     }
     if (name.length > MAX_NAME || email.length > MAX_EMAIL) {
-      return NextResponse.json(
-        { ok: false, error: "Name or email is too long." },
-        { status: 400 }
-      );
+      return bad("Name or email is too long.");
+    }
+    if (/[\r\n\u0000-\u001F\u007F]/.test(email) || !EMAIL_REGEX.test(email)) {
+      return bad("That email address doesn't look right.");
     }
     const minLen = minMessageLength(topic.id);
     if (message.length < minLen) {
       return bad(`Message is too short (min ${minLen} characters).`);
     }
     if (message.length > MAX_MESSAGE) {
-      return NextResponse.json(
-        { ok: false, error: "Message is too long (max 5000 characters)." },
-        { status: 400 }
-      );
-    }
-    if (!topic) {
-      return NextResponse.json(
-        { ok: false, error: "Please pick a topic." },
-        { status: 400 }
-      );
+      return bad("Message is too long (max 5000 characters).");
     }
 
     // 1. Store in Supabase
@@ -92,29 +83,32 @@ export async function POST(req: NextRequest) {
       console.error("Supabase insert failed:", dbError);
     }
 
-    // 2. Notification
-    const { error: sendError } = await resend.emails.send({
-      from: FROM_ADDRESS,
-      to: NOTIFY_TO,
-      replyTo: email,
-      subject: `[${topic.label}] New contact form message from ${name}`,
-      text: `Topic: ${topic.label}\nFrom: ${name} <${email}>\n\n${message}`,
-    });
+    // 2. Notification 
+    let sendFailed = false;
+    try {
+      const { error: sendError } = await resend.emails.send({
+        from: FROM_ADDRESS,
+        to: NOTIFY_TO,
+        replyTo: email,
+        subject: `[${topic.label}] New contact form message from ${name}`,
+        text: `Topic: ${topic.label}\nFrom: ${name} <${email}>\n\n${message}`,
+      });
+      if (sendError) {
+        console.error("Notify email failed:", sendError);
+        sendFailed = true;
+      }
+    } catch (err) {
+      console.error("Notify email threw:", err);
+      sendFailed = true;
+    }
 
-    if (sendError) {
-      console.error("Notify email failed:", sendError);
-      return NextResponse.json(
-        { ok: false, error: "Something went wrong. Please try again." },
-        { status: 502 }
-      );
+    if (dbError && sendFailed) {
+      return bad("Something went wrong. Please try again.", 502);
     }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Contact form error:", err);
-    return NextResponse.json(
-      { ok: false, error: "Something went wrong. Please try again." },
-      { status: 500 }
-    );
+    return bad("Something went wrong. Please try again.", 500);
   }
 }
