@@ -40,14 +40,12 @@ export async function POST(req: NextRequest) {
 
     if (
       typeof body.name !== "string" ||
+      typeof body.topic !== "string" ||
       typeof body.email !== "string" ||
       typeof body.message !== "string" ||
       typeof body.topic !== "string"
     ) {
-      return NextResponse.json(
-        { ok: false, error: "Name, email, and message are all required." },
-        { status: 400 }
-      );
+      return bad("Name, topic, email, and message are all required.");
     }
 
     const name = singleLine(body.name);
@@ -56,10 +54,10 @@ export async function POST(req: NextRequest) {
     const topic = getContactTopic(body.topic);
 
     if (!name || !email || !message) {
-      return NextResponse.json(
-        { ok: false, error: "Name, email, and message are all required." },
-        { status: 400 }
-      );
+      return bad("Name, topic, email, and message are all required.");
+    }
+    if (!topic) {
+      return bad("Please pick a topic.");
     }
     if (name.length > MAX_NAME || email.length > MAX_EMAIL) {
       return NextResponse.json(
