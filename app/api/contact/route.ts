@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getSupabaseServerClient } from "@/lib/supabase";
 import { getContactTopic } from "@/lib/contact-topics";
+import {
+  EMAIL_REGEX,
+  HONEYPOT_FIELD,
+  minMessageLength,
+} from "@/lib/contact-validation";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -11,10 +16,6 @@ const FROM_ADDRESS = "hasitha.dev <noreply@mail.hasitha.dev>";
 const MAX_NAME = 100;
 const MAX_EMAIL = 200;
 const MAX_MESSAGE = 5000;
-
-function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
 
 function singleLine(input: string) {
   return input.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();

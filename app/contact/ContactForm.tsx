@@ -3,6 +3,11 @@
 import Button from "@/components/Button";
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { CONTACT_TOPICS, type ContactTopicId } from "@/lib/contact-topics";
+import {
+  EMAIL_REGEX,
+  HONEYPOT_FIELD,
+  minMessageLength,
+} from "@/lib/contact-validation";
 
 type Status = "idle" | "submitting" | "success" | "error";
 type Step = 1 | 2 | 3;
@@ -60,10 +65,6 @@ const FOCUS_IDS: Record<string, string> = {
   email: "email",
   message: "message",
 };
-
-function minMessageLength(topic: ContactTopicId | "") {
-  return topic === "hello" ? 2 : 10;
-}
 
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
@@ -123,7 +124,7 @@ export default function ContactForm() {
     if (step === 3) {
       if (!email.trim()) {
         errors.email = "An email address is required so I can reply.";
-      } else if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      } else if (!EMAIL_REGEX.test(email.trim())) {
         errors.email = "That email address doesn't look quite right.";
       }
 
