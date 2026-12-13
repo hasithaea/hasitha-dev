@@ -169,7 +169,7 @@ export default function ContactForm() {
     }
 
     setStatus("submitting");
-    const website = new FormData(e.currentTarget).get("website"); // honeypot
+    const website = new FormData(e.currentTarget).get(HONEYPOT_FIELD); // honeypot
 
     try {
       const res = await fetch("/api/contact", {
@@ -180,7 +180,7 @@ export default function ContactForm() {
           topic,
           email: email.trim(),
           message: message.trim(),
-          website,
+          [HONEYPOT_FIELD]: website,
         }),
       });
       const data = await res.json();
@@ -239,11 +239,11 @@ export default function ContactForm() {
             {/* Honeypot field */}
             <input
               type="text"
-              name="website"
+              name={HONEYPOT_FIELD}
               tabIndex={-1}
               autoComplete="off"
-              className="hidden"
               aria-hidden="true"
+              className="absolute left-[9999px] h-0 w-0 overflow-hidden"
             />
 
             {/* Progress bar */}

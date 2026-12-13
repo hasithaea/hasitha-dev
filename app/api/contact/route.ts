@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Honeypot
-    if (typeof body.website === "string" && body.website) {
+    const honeypot = body[HONEYPOT_FIELD];
+    if (typeof honeypot === "string" && honeypot) {
       return NextResponse.json({ ok: true });
     }
 
