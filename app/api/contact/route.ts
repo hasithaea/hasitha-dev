@@ -66,11 +66,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (/[\r\n\u0000-\u001F\u007F]/.test(email) || !isValidEmail(email)) {
-      return NextResponse.json(
-        { ok: false, error: "That email address doesn't look right." },
-        { status: 400 }
-      );
+    const minLen = minMessageLength(topic.id);
+    if (message.length < minLen) {
+      return bad(`Message is too short (min ${minLen} characters).`);
     }
     if (message.length > MAX_MESSAGE) {
       return NextResponse.json(
