@@ -3,6 +3,7 @@
 import Button from "@/components/Button";
 import { useEffect, useRef, useState, FormEvent } from "react";
 import { CONTACT_TOPICS, type ContactTopicId } from "@/lib/contact-topics";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import {
   EMAIL_REGEX,
   HONEYPOT_FIELD,
@@ -75,9 +76,11 @@ export default function ContactForm() {
   const [topic, setTopic] = useState<ContactTopicId | "">("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
+  const turnstileRef = useRef<TurnstileInstance>(null);
 
   useEffect(() => {
     if (!mounted.current) {
@@ -102,6 +105,7 @@ export default function ContactForm() {
     setStatus("idle");
     setErrorMessage("");
     setFieldErrors({});
+    setTurnstileToken("");
   }
 
   function validateCurrentStep(): Record<string, string> {
@@ -136,6 +140,10 @@ export default function ContactForm() {
       }
     }
 
+    if (!turnstileToken) {
+      errors.turnstile = "Please wait for the verification to finish, then try again.";
+    }
+
     return errors;
   }
 
@@ -143,6 +151,11 @@ export default function ContactForm() {
     const firstKey = STEP_FIELDS[step].find((key) => errors[key]);
     if (firstKey) document.getElementById(FOCUS_IDS[firstKey])?.focus();
   }
+
+  function resetTurnstile() {
+  turnstileRef.current?.reset();
+  setTurnstileToken("");
+}
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -180,6 +193,7 @@ export default function ContactForm() {
           topic,
           email: email.trim(),
           message: message.trim(),
+          turnstileToken,
           [HONEYPOT_FIELD]: website,
         }),
       });
@@ -188,6 +202,7 @@ export default function ContactForm() {
       if (!res.ok || !data.ok) {
         setStatus("error");
         setErrorMessage(data.error ?? "Something went wrong. Try again.");
+        resetTurnstile();
         return;
       }
 
@@ -195,6 +210,7 @@ export default function ContactForm() {
     } catch {
       setStatus("error");
       setErrorMessage("Network error. Check your connection and try again.");
+      resetTurnstile();
     }
   }
 
@@ -234,7 +250,7 @@ export default function ContactForm() {
 
         {/* Form Panel */}
         <div className="rounded-2xl border border-border-color bg-bg-surface p-6 sm:p-8 mt-9 shadow-sm">
-          {/* noValidate: custom messages replace the browser default bubbles */}
+          {/* noValidate */}
           <form onSubmit={handleSubmit} noValidate className="relative">
             {/* Honeypot field */}
             <input
@@ -429,6 +445,28 @@ export default function ContactForm() {
                         </p>
                       )}
                     </div>
+
+                    <div>
+                      <Turnstile
+                        ref={turnstileRef}
+                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                        options={{ theme: "dark", appearance: "interaction-only" }}
+                        onSuccess={(t) => {
+                          setTurnstileToken(t);
+                          clearFieldError("turnstile");
+                        }}
+                        onExpire={() => setTurnstileToken("")}
+                        onError={() => setTurnstileToken("")}
+                      />
+                      {fieldErrors.turnstile && (
+                        <p
+                          role="alert"
+                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
+                        >
+                          {fieldErrors.turnstile}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -455,6 +493,7 @@ export default function ContactForm() {
                     setFieldErrors({});
                     setErrorMessage("");
                     setStatus("idle");
+                    setTurnstileToken("");
                   }}
                 >
                   <svg
