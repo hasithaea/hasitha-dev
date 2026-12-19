@@ -138,12 +138,11 @@ export default function ContactForm() {
       } else if (message.trim().length < min) {
         errors.message = `Your message is a bit too short (minimum ${min} characters).`;
       }
-    }
 
-    if (!turnstileToken) {
-      errors.turnstile = "Please wait for the verification to finish, then try again.";
+      if (!turnstileToken) {
+        errors.turnstile = "Please wait for the verification to finish, then try again.";
+      }
     }
-
     return errors;
   }
 
