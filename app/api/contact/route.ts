@@ -47,13 +47,14 @@ export async function POST(req: NextRequest) {
   try {
     // 1. Per-IP limit
     const ip = getClientIp(req);
-    const ipLimit = await checkLimit("ip", ip);
+    const ipLimit = await checkLimit("ip", ip ?? "unknown");
     if (!ipLimit.allowed) return tooMany(ipLimit.retryAfter);
 
-    const body = await req.json();
-
-    if (typeof body !== "object" || body === null) {
-      return bad("Invalid request.");
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return bad("Invalid request body.");
     }
 
     // Honeypot
