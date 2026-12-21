@@ -7,6 +7,8 @@ import {
   HONEYPOT_FIELD,
   minMessageLength,
 } from "@/lib/contact-validation";
+import { checkLimit } from "@/lib/rate-limit";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -16,6 +18,7 @@ const FROM_ADDRESS = "hasitha.dev <noreply@mail.hasitha.dev>";
 const MAX_NAME = 100;
 const MAX_EMAIL = 200;
 const MAX_MESSAGE = 5000;
+const MAX_TOKEN = 2048;
 
 function singleLine(input: string) {
   return input.replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
@@ -25,12 +28,33 @@ function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
 }
 
+function tooMany(retryAfter: number) {
+  return NextResponse.json(
+    { ok: false, error: "Too many messages. Please try again later." },
+    { status: 429, headers: { "Retry-After": String(retryAfter) } }
+  );
+}
+
+function getClientIp(req: NextRequest) {
+  return (
+    req.headers.get("x-real-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    undefined
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    // 1. Per-IP limit
+    const ip = getClientIp(req);
+    const ipLimit = await checkLimit("ip", ip ?? "unknown");
+    if (!ipLimit.allowed) return tooMany(ipLimit.retryAfter);
 
-    if (typeof body !== "object" || body === null) {
-      return bad("Invalid request.");
+    let body;
+    try {
+      body = await req.json();
+    } catch {
+      return bad("Invalid request body.");
     }
 
     // Honeypot
@@ -73,7 +97,22 @@ export async function POST(req: NextRequest) {
       return bad("Message is too long (max 5000 characters).");
     }
 
-    // 1. Store in Supabase
+    // 2. Turnstile
+    const token = body.turnstileToken;
+    if (
+      typeof token !== "string" ||
+      !token ||
+      token.length > MAX_TOKEN ||
+      !(await verifyTurnstile(token, ip))
+    ) {
+      return bad("Verification failed. Please try again.");
+    }
+
+    // 3. Per-email limit
+    const emailLimit = await checkLimit("email", email.toLowerCase());
+    if (!emailLimit.allowed) return tooMany(emailLimit.retryAfter);
+
+    // 4. Store in Supabase
     const supabase = getSupabaseServerClient();
     const { error: dbError } = await supabase
       .from("messages")
@@ -83,7 +122,7 @@ export async function POST(req: NextRequest) {
       console.error("Supabase insert failed:", dbError);
     }
 
-    // 2. Notification 
+    // 5. Notification 
     let sendFailed = false;
     try {
       const { error: sendError } = await resend.emails.send({
