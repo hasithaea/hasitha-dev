@@ -449,7 +449,7 @@ export default function ContactForm() {
                       <Turnstile
                         ref={turnstileRef}
                         siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                        options={{ theme: "dark", appearance: "interaction-only" }}
+                        options={{ theme: "dark", appearance: "interaction-only", action: "contact" }}
                         onSuccess={(t) => {
                           setTurnstileToken(t);
                           clearFieldError("turnstile");
