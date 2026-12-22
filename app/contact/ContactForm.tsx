@@ -67,6 +67,32 @@ const FOCUS_IDS: Record<string, string> = {
   message: "message",
 };
 
+function Spinner() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="3"
+        className="opacity-25"
+      />
+      <path
+        d="M22 12a10 10 0 0 0-10-10"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -516,14 +542,25 @@ export default function ContactForm() {
               <Button
                 variant="solid"
                 type="submit"
-                disabled={status === "submitting"}
-                className="w-auto justify-center px-8"
+                disabled={status === "submitting" || (step === 3 && !turnstileToken)}
+                aria-busy={status === "submitting"}
+                className="inline-flex w-auto items-center justify-center gap-2 px-8"
               >
-                {step < 3
-                  ? "Next"
-                  : status === "submitting"
-                    ? "Sending…"
-                    : "Send message"}
+                {step < 3 ? (
+                  "Next"
+                ) : status === "submitting" ? (
+                  <>
+                    <Spinner />
+                    Sending…
+                  </>
+                ) : !turnstileToken ? (
+                  <>
+                    <Spinner />
+                    Verifying…
+                  </>
+                ) : (
+                  "Send message"
+                )}
               </Button>
             </div>
           </form>
