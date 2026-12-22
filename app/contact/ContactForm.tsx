@@ -93,6 +93,30 @@ function Spinner() {
   );
 }
 
+function ErrorNotice({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex items-start gap-3 rounded-xl border border-status-bad/30 bg-status-bad/10 px-4 py-3 text-sm text-status-bad animate-fade-in"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="mt-0.5 h-4 w-4 shrink-0"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v5M12 16.5v.5" />
+      </svg>
+      <p>{children}</p>
+    </div>
+  );
+}
+
 function formatWait(seconds: number) {
   if (seconds < 60) return "a minute";
   const minutes = Math.ceil(seconds / 60);
@@ -122,6 +146,7 @@ export default function ContactForm() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [verifyFailed, setVerifyFailed] = useState(false);
 
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
@@ -151,6 +176,7 @@ export default function ContactForm() {
     setErrorMessage("");
     setFieldErrors({});
     setTurnstileToken("");
+    setVerifyFailed(false);
   }
 
   function validateCurrentStep(): Record<string, string> {
@@ -495,35 +521,37 @@ export default function ContactForm() {
                       <Turnstile
                         ref={turnstileRef}
                         siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                        options={{ theme: "dark", appearance: "interaction-only", action: "contact" }}
+                        options={{
+                          theme: "dark",
+                          appearance: "interaction-only",
+                          action: "contact",
+                          retry: "auto",
+                          retryInterval: 4000,
+                        }}
                         onSuccess={(t) => {
                           setTurnstileToken(t);
+                          setVerifyFailed(false);
                           clearFieldError("turnstile");
                         }}
                         onExpire={() => setTurnstileToken("")}
-                        onError={() => setTurnstileToken("")}
+                        onError={() => {
+                          setTurnstileToken("");
+                          setVerifyFailed(true);
+                        }}
                       />
-                      {fieldErrors.turnstile && (
-                        <p
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.turnstile}
-                        </p>
-                      )}
+
                     </div>
                   </div>
                 )}
               </div>
             </div>
 
-            {status === "error" && (
-              <p
-                role="alert"
-                className="mt-4 text-sm font-medium text-status-bad"
-              >
-                {errorMessage}
-              </p>
+            {status === "error" && <ErrorNotice>{errorMessage}</ErrorNotice>}
+            {step === 3 && verifyFailed && !turnstileToken && (
+              <ErrorNotice>
+                Verification couldn&apos;t complete. Try turning off extensions or a VPN,
+                or use another browser.
+              </ErrorNotice>
             )}
 
             {/* Navigation */}
@@ -539,6 +567,7 @@ export default function ContactForm() {
                     setErrorMessage("");
                     setStatus("idle");
                     setTurnstileToken("");
+                    setVerifyFailed(false);
                   }}
                 >
                   <svg
