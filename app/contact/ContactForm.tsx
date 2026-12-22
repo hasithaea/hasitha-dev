@@ -93,6 +93,25 @@ function Spinner() {
   );
 }
 
+function formatWait(seconds: number) {
+  if (seconds < 60) return "a minute";
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
+function getErrorMessage(res: Response, data: { error?: string }) {
+  if (res.status === 429) {
+    const seconds = Number(res.headers.get("Retry-After"));
+    return seconds > 0
+      ? `You've sent a few messages already. Please try again in ${formatWait(seconds)}.`
+      : "Too many messages. Please try again later.";
+  }
+  if (res.status >= 500) {
+    return "Something went wrong on my side. Please try again in a moment.";
+  }
+  return data.error ?? "Something went wrong. Please try again.";
+}
+
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -222,11 +241,12 @@ export default function ContactForm() {
           [HONEYPOT_FIELD]: website,
         }),
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.ok) {
         setStatus("error");
-        setErrorMessage(data.error ?? "Something went wrong. Try again.");
+        setErrorMessage(getErrorMessage(res, data));
         resetTurnstile();
         return;
       }
