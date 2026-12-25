@@ -93,25 +93,50 @@ function Spinner() {
   );
 }
 
+function ErrorIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v5M12 16.5v.5" />
+    </svg>
+  );
+}
+
+function FieldError({
+  id,
+  children,
+}: {
+  id?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="mt-2 flex items-center gap-1.5 text-sm font-medium text-status-bad animate-fade-in"
+    >
+      <ErrorIcon className="h-4 w-4 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
 function ErrorNotice({ children }: { children: React.ReactNode }) {
   return (
     <div
       role="alert"
       className="mt-4 flex items-start gap-3 rounded-xl border border-status-bad/30 bg-status-bad/10 px-4 py-3 text-sm text-status-bad animate-fade-in"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className="mt-0.5 h-4 w-4 shrink-0"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 8v5M12 16.5v.5" />
-      </svg>
+      <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" />
       <p>{children}</p>
     </div>
   );
@@ -384,13 +409,7 @@ export default function ContactForm() {
                       placeholder="Your name"
                     />
                     {fieldErrors.name && (
-                      <p
-                        id="name-error"
-                        role="alert"
-                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                      >
-                        {fieldErrors.name}
-                      </p>
+                      <FieldError id="name-error">{fieldErrors.name}</FieldError>
                     )}
                   </div>
                 )}
@@ -406,7 +425,10 @@ export default function ContactForm() {
                     {CONTACT_TOPICS.map((t) => (
                       <label
                         key={t.id}
-                        className="flex cursor-pointer items-center rounded-xl border border-border-color bg-bg-primary px-4 py-3.5 text-[15px] text-text-primary transition-all duration-200 hover:border-accent/40 has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-4 has-focus-visible:ring-accent/15"
+                        className={`flex cursor-pointer items-center rounded-xl border ${
+                          fieldErrors.topic ? "border-status-bad/60" : "border-border-color"
+                          } bg-bg-primary px-4 py-3.5 text-[15px] text-text-primary transition-all duration-200 hover:border-accent/40 has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-4 has-focus-visible:ring-accent/15`
+                        }
                       >
                         <input
                           id={`topic-${t.id}`}
@@ -424,13 +446,7 @@ export default function ContactForm() {
                       </label>
                     ))}
                     {fieldErrors.topic && (
-                      <p
-                        id="topic-error"
-                        role="alert"
-                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                      >
-                        {fieldErrors.topic}
-                      </p>
+                      <FieldError id="topic-error">{fieldErrors.topic}</FieldError>
                     )}
                   </fieldset>
                 )}
@@ -461,13 +477,7 @@ export default function ContactForm() {
                         placeholder="you@example.com"
                       />
                       {fieldErrors.email && (
-                        <p
-                          id="email-error"
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.email}
-                        </p>
+                        <FieldError id="email-error">{fieldErrors.email}</FieldError>
                       )}
                     </div>
 
@@ -507,13 +517,7 @@ export default function ContactForm() {
                         placeholder="Write your message"
                       />
                       {fieldErrors.message && (
-                        <p
-                          id="message-error"
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.message}
-                        </p>
+                        <FieldError id="message-error">{fieldErrors.message}</FieldError>
                       )}
                     </div>
 
