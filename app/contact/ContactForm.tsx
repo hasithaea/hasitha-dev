@@ -67,6 +67,100 @@ const FOCUS_IDS: Record<string, string> = {
   message: "message",
 };
 
+function Spinner() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="3"
+        className="opacity-25"
+      />
+      <path
+        d="M22 12a10 10 0 0 0-10-10"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ErrorIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v5M12 16.5v.5" />
+    </svg>
+  );
+}
+
+function FieldError({
+  id,
+  children,
+}: {
+  id?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="mt-2 flex items-center gap-1.5 text-sm font-medium text-status-bad animate-fade-in"
+    >
+      <ErrorIcon className="h-4 w-4 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
+function ErrorNotice({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex items-start gap-3 rounded-xl border border-status-bad/30 bg-status-bad/10 px-4 py-3 text-sm text-status-bad animate-fade-in"
+    >
+      <ErrorIcon className="mt-0.5 h-4 w-4 shrink-0" />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+function formatWait(seconds: number) {
+  if (seconds < 60) return "a minute";
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
+function getErrorMessage(res: Response, data: { error?: string }) {
+  if (res.status === 429) {
+    const seconds = Number(res.headers.get("Retry-After"));
+    return seconds > 0
+      ? `You've sent a few messages already. Please try again in ${formatWait(seconds)}.`
+      : "Too many messages. Please try again later.";
+  }
+  if (res.status >= 500) {
+    return "Something went wrong on my side. Please try again in a moment.";
+  }
+  return data.error ?? "Something went wrong. Please try again.";
+}
+
 export default function ContactForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -77,6 +171,7 @@ export default function ContactForm() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [verifyFailed, setVerifyFailed] = useState(false);
 
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
@@ -106,6 +201,7 @@ export default function ContactForm() {
     setErrorMessage("");
     setFieldErrors({});
     setTurnstileToken("");
+    setVerifyFailed(false);
   }
 
   function validateCurrentStep(): Record<string, string> {
@@ -196,11 +292,12 @@ export default function ContactForm() {
           [HONEYPOT_FIELD]: website,
         }),
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.ok) {
         setStatus("error");
-        setErrorMessage(data.error ?? "Something went wrong. Try again.");
+        setErrorMessage(getErrorMessage(res, data));
         resetTurnstile();
         return;
       }
@@ -312,13 +409,7 @@ export default function ContactForm() {
                       placeholder="Your name"
                     />
                     {fieldErrors.name && (
-                      <p
-                        id="name-error"
-                        role="alert"
-                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                      >
-                        {fieldErrors.name}
-                      </p>
+                      <FieldError id="name-error">{fieldErrors.name}</FieldError>
                     )}
                   </div>
                 )}
@@ -334,7 +425,10 @@ export default function ContactForm() {
                     {CONTACT_TOPICS.map((t) => (
                       <label
                         key={t.id}
-                        className="flex cursor-pointer items-center rounded-xl border border-border-color bg-bg-primary px-4 py-3.5 text-[15px] text-text-primary transition-all duration-200 hover:border-accent/40 has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-4 has-focus-visible:ring-accent/15"
+                        className={`flex cursor-pointer items-center rounded-xl border ${
+                          fieldErrors.topic ? "border-status-bad/60" : "border-border-color"
+                          } bg-bg-primary px-4 py-3.5 text-[15px] text-text-primary transition-all duration-200 hover:border-accent/40 has-checked:border-accent has-checked:bg-accent/5 has-focus-visible:ring-4 has-focus-visible:ring-accent/15`
+                        }
                       >
                         <input
                           id={`topic-${t.id}`}
@@ -352,13 +446,7 @@ export default function ContactForm() {
                       </label>
                     ))}
                     {fieldErrors.topic && (
-                      <p
-                        id="topic-error"
-                        role="alert"
-                        className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                      >
-                        {fieldErrors.topic}
-                      </p>
+                      <FieldError id="topic-error">{fieldErrors.topic}</FieldError>
                     )}
                   </fieldset>
                 )}
@@ -389,13 +477,7 @@ export default function ContactForm() {
                         placeholder="you@example.com"
                       />
                       {fieldErrors.email && (
-                        <p
-                          id="email-error"
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.email}
-                        </p>
+                        <FieldError id="email-error">{fieldErrors.email}</FieldError>
                       )}
                     </div>
 
@@ -435,13 +517,7 @@ export default function ContactForm() {
                         placeholder="Write your message"
                       />
                       {fieldErrors.message && (
-                        <p
-                          id="message-error"
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.message}
-                        </p>
+                        <FieldError id="message-error">{fieldErrors.message}</FieldError>
                       )}
                     </div>
 
@@ -449,35 +525,37 @@ export default function ContactForm() {
                       <Turnstile
                         ref={turnstileRef}
                         siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                        options={{ theme: "dark", appearance: "interaction-only", action: "contact" }}
+                        options={{
+                          theme: "dark",
+                          appearance: "interaction-only",
+                          action: "contact",
+                          retry: "auto",
+                          retryInterval: 4000,
+                        }}
                         onSuccess={(t) => {
                           setTurnstileToken(t);
+                          setVerifyFailed(false);
                           clearFieldError("turnstile");
                         }}
                         onExpire={() => setTurnstileToken("")}
-                        onError={() => setTurnstileToken("")}
+                        onError={() => {
+                          setTurnstileToken("");
+                          setVerifyFailed(true);
+                        }}
                       />
-                      {fieldErrors.turnstile && (
-                        <p
-                          role="alert"
-                          className="mt-2 text-sm font-medium text-status-bad animate-fade-in"
-                        >
-                          {fieldErrors.turnstile}
-                        </p>
-                      )}
+
                     </div>
                   </div>
                 )}
               </div>
             </div>
 
-            {status === "error" && (
-              <p
-                role="alert"
-                className="mt-4 text-sm font-medium text-status-bad"
-              >
-                {errorMessage}
-              </p>
+            {status === "error" && <ErrorNotice>{errorMessage}</ErrorNotice>}
+            {step === 3 && verifyFailed && !turnstileToken && (
+              <ErrorNotice>
+                Verification couldn&apos;t complete. Try turning off extensions or a VPN,
+                or use another browser.
+              </ErrorNotice>
             )}
 
             {/* Navigation */}
@@ -493,6 +571,7 @@ export default function ContactForm() {
                     setErrorMessage("");
                     setStatus("idle");
                     setTurnstileToken("");
+                    setVerifyFailed(false);
                   }}
                 >
                   <svg
@@ -516,14 +595,25 @@ export default function ContactForm() {
               <Button
                 variant="solid"
                 type="submit"
-                disabled={status === "submitting"}
-                className="w-auto justify-center px-8"
+                disabled={status === "submitting" || (step === 3 && !turnstileToken)}
+                aria-busy={status === "submitting"}
+                className="inline-flex w-auto items-center justify-center gap-2 px-8"
               >
-                {step < 3
-                  ? "Next"
-                  : status === "submitting"
-                    ? "Sending…"
-                    : "Send message"}
+                {step < 3 ? (
+                  "Next"
+                ) : status === "submitting" ? (
+                  <>
+                    <Spinner />
+                    Sending…
+                  </>
+                ) : !turnstileToken ? (
+                  <>
+                    <Spinner />
+                    Verifying…
+                  </>
+                ) : (
+                  "Send message"
+                )}
               </Button>
             </div>
           </form>
